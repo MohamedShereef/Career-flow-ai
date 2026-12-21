@@ -403,6 +403,32 @@ export const cvExtractions = pgTable("cv_extractions", {
   confirmedAt: ts("confirmed_at"),
 });
 
+/**
+ * CV review service: a member reviews someone else's CV (a client) and hands back
+ * an improved version. The client's file is never mixed with the member's own documents.
+ */
+export const cvReviews = pgTable(
+  "cv_reviews",
+  {
+    id: id(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    clientName: text("client_name").notNull(),
+    targetRole: text("target_role"),
+    sourceFilename: text("source_filename").notNull(),
+    sourceStorageKey: text("source_storage_key").notNull(),
+    sourceMime: text("source_mime").notNull(),
+    status: text("status").notNull().default("pending"), // pending | done | failed
+    review: jsonb("review"),
+    improved: jsonb("improved"),
+    removedClaims: jsonb("removed_claims"),
+    outputStorageKey: text("output_storage_key"),
+    error: text("error"),
+    aiDecisionId: uuid("ai_decision_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cv_reviews_user_idx").on(t.userId, t.createdAt)],
+);
+
 // ───────────────────────────── Saved answers & question inbox ─────────────────────────────
 
 export const savedAnswers = pgTable(

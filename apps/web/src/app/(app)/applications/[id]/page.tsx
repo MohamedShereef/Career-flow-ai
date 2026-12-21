@@ -80,13 +80,13 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         <div className="mb-6 rounded-xl border border-attention/30 bg-attention-50 p-4 text-sm">
           <strong>{d.questions.length} question{d.questions.length > 1 ? "s" : ""} for you:</strong>
           <ul className="mt-1 list-disc pl-5">{d.questions.map((q) => <li key={q.id}>{q.questionText}</li>)}</ul>
-          <Link href="/profile?tab=questions" className="mt-2 inline-block font-medium text-brand-700 hover:underline">Answer them → the application continues by itself</Link>
+          <Link href="/questions" className="mt-2 inline-block font-medium text-brand-700 hover:underline">Answer them → the application continues by itself</Link>
         </div>
       )}
 
       {app.status === "needs_user_action" && ["finish_in_browser", "uncertain", "blocked_captcha", "blocked_fill_failed", "blocked_job_board"].includes(app.checkpoint ?? "") && (
         <div className="mb-6">
-          <Card title="Finish it in your Chrome" description="CareerFlow fills the employer's form in your own browser with the answers above; you tick any “Verify you are human” box and press Submit yourself. The application is then marked as sent here.">
+          <Card title="Finish it in your Chrome" description="CareerFlow fills the employer's form in your own browser from your profile, saved answers and the approved CV and cover letter. Consent boxes, any “Verify you are human” check and Submit stay yours. The application is then marked as sent here.">
             <ol className="list-decimal space-y-1 pl-5 text-sm">
               <li>Open <a className="text-brand-700 underline" href={applyUrl} target="_blank" rel="noopener">the employer's application form</a> in Chrome.</li>
               <li>Click the CareerFlow extension → <b>Fill this application</b>. Fields it couldn't fill are listed with a Copy button.</li>
@@ -156,7 +156,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         <div className="mb-6 flex flex-wrap items-center gap-3">
           <a className="btn-primary" href={applyUrl} target="_blank" rel="noopener">Open {onBoard ? applyHost : "the employer's page"} ↗</a>
           {app.tailoredCvDocumentId && <a className="btn-secondary" href={`/api/documents/${app.tailoredCvDocumentId}`} target="_blank">Download the CV</a>}
-          <ActionForm action={retryApplicationAction}><input type="hidden" name="applicationId" value={app.id} /><SubmitButton className="btn-secondary" pendingText="Starting…">Try automatic again</SubmitButton></ActionForm>
+          {autoapply.applyMode() === "server" && <ActionForm action={retryApplicationAction}><input type="hidden" name="applicationId" value={app.id} /><SubmitButton className="btn-secondary" pendingText="Starting…">Try automatic again</SubmitButton></ActionForm>}
         </div>
       )}
 

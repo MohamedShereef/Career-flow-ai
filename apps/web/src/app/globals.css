@@ -1,22 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", sans-serif;
-  --color-ink: #0f172a;
-  --color-muted: #64748b;
-  --color-line: #e2e8f0;
-  --color-canvas: #f6f7f9;
-  --color-brand-50: #eef6f5;
-  --color-brand-100: #d5ebe8;
-  --color-brand-500: #128277;
-  --color-brand-600: #0e6b62;
-  --color-brand-700: #0b554e;
-  --color-attention: #b45309;
-  --color-attention-50: #fef6e7;
-  --color-good: #15803d;
-  --color-good-50: #ecfdf3;
-  --color-bad: #be123c;
-  --color-bad-50: #fff1f3;
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", sans-serif;
+  --color-ink: #0b1b2b;
+  --color-muted: #5b6b7c;
+  --color-line: #e3e8ef;
+  --color-canvas: #f3f6fa;
+  --color-night: #0b1b2b;
+  --color-night-700: #13283d;
+  --color-night-500: #2a4361;
+  --color-brand-50: #eef3ff;
+  --color-brand-100: #dce6ff;
+  --color-brand-500: #3366ff;
+  --color-brand-600: #2952e3;
+  --color-brand-700: #1f3fb8;
+  --color-accent: #ff6b4a;
+  --color-accent-50: #fff1ed;
+  --color-attention: #c2570c;
+  --color-attention-50: #fff4e8;
+  --color-good: #127a4b;
+  --color-good-50: #e9f8f0;
+  --color-bad: #c8233a;
+  --color-bad-50: #fdecee;
 }
 
 html { background: var(--color-canvas); color: var(--color-ink); }
@@ -33,4 +38,4 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .btn-secondary { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 border border-line bg-white text-ink hover:bg-slate-50; }
 .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 px-2 py-1 text-muted hover:bg-slate-100 hover:text-ink; }
 .btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 px-2 py-1 text-bad hover:bg-bad-50; }
-.card { @apply rounded-xl border border-line bg-white; }
+.card { @apply rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(11,27,43,0.04)]; }

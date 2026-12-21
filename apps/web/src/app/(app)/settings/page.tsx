@@ -68,6 +68,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <SubmitButton className={s.autopilotEnabled ? "btn-secondary" : "btn-primary"}>{s.autopilotEnabled ? "Turn off" : "Turn on"}</SubmitButton>
                 </ActionForm>
               </div>
+              {autoapply.applyMode() === "browser" ? (
+                <div className="border-t border-line pt-4 text-muted">You press Submit yourself on every application, in your own Chrome. Employer sites block automatic submitting, and consent boxes and declarations are yours to tick.</div>
+              ) : (
               <div className="flex items-start justify-between gap-4 border-t border-line pt-4">
                 <div>
                   <div className="font-medium">Submit without asking</div>
@@ -87,6 +90,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <Badge>{pilot.approvedSubmitted}/{pilot.needed}</Badge>
                 )}
               </div>
+              )}
               {!s.automationConsentAt && <p className="text-attention">Needs “Fill and submit applications” allowed in the Consent tab.</p>}
             </div>
           </Card>

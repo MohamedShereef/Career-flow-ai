@@ -77,3 +77,29 @@ export async function systemHealth(db: Executor) {
     ai: { configured: !!process.env.OPENAI_API_KEY, state: aiState, lastError: lastAi?.status === "error" ? lastAi.error : null },
   };
 }
+
+/** Where every application stands, grouped the way the user thinks about it. */
+export const STAGES = [
+  { key: "ready", label: "Ready for your Chrome", statuses: ["prepared", "awaiting_approval", "processing", "needs_user_action"], color: "#3366ff" },
+  { key: "submitted", label: "Submitted", statuses: ["submitted_unverified"], color: "#ff6b4a" },
+  { key: "received", label: "Received by employer", statuses: ["confirmed_by_email"], color: "#8b5cf6" },
+  { key: "interview", label: "Interview", statuses: ["interview"], color: "#12b76a" },
+  { key: "closed", label: "Closed", statuses: ["rejected", "closed", "failed", "withdrawn"], color: "#94a3b8" },
+] as const;
+export type StageKey = (typeof STAGES)[number]["key"];
+
+export function stageOf(status: string): StageKey | null {
+  return STAGES.find((s) => (s.statuses as readonly string[]).includes(status))?.key ?? null;
+}
+
+export async function pipeline(db: Executor, userId: string) {
+  const byStatus = await db
+    .select({ status: applications.status, n: sql<number>`count(*)::int` })
+    .from(applications)
+    .where(eq(applications.userId, userId))
+    .groupBy(applications.status);
+  const counts = Object.fromEntries(STAGES.map((s) => [s.key, byStatus.filter((r) => (s.statuses as readonly string[]).includes(r.status)).reduce((a, r) => a + r.n, 0)])) as Record<StageKey, number>;
+  const sent = counts.submitted + counts.received + counts.interview + byStatus.filter((r) => r.status === "rejected").reduce((a, r) => a + r.n, 0);
+  const heard = counts.received + counts.interview + byStatus.filter((r) => r.status === "rejected").reduce((a, r) => a + r.n, 0);
+  return { counts, total: Object.values(counts).reduce((a, b) => a + b, 0), sent, responseRate: sent ? Math.round((heard / sent) * 100) : null };
+}

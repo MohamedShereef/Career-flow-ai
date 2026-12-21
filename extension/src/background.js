@@ -17,8 +17,15 @@ const toB64 = async (blob) => {
 async function fillActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !/^https?:/.test(tab.url || "")) throw new Error("Open the employer's application page first.");
-  const r = await api(`/api/extension/handoff?url=${encodeURIComponent(tab.url)}`);
-  if (r.status === 404) throw new Error("No CareerFlow application matches this page. Start the application in CareerFlow, then open its employer link.");
+  // 1. Read the form here, in your own browser (the server never opens employer sites).
+  await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["extract.js", "filler.js"] });
+  const reads = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => (window.__cfExtract ? window.__cfExtract() : null) });
+  const best = reads.filter((r) => r.result && r.result.fields && r.result.fields.length).sort((a, b) => b.result.fields.length - a.result.fields.length)[0];
+  if (!best) throw new Error("No application form found on this page. Open the form (press the site's Apply button) and try again.");
+  const snapshot = { atsKind: best.result.atsKind || "career_site", pageTitle: tab.title || "", fields: best.result.fields };
+  // 2. CareerFlow answers the fields from your profile, saved answers and approved CV.
+  const r = await api("/api/extension/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: tab.url, snapshot }) });
+  if (r.status === 404) throw new Error("No CareerFlow application matches this page. Press Apply on the job in CareerFlow first, then open its employer link.");
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `CareerFlow answered ${r.status}`);
   const data = await r.json();
   const files = {};
@@ -27,11 +34,7 @@ async function fillActiveTab() {
     const fr = await api(`/api/extension/files/${f.documentId}`);
     if (fr.ok) { const blob = await fr.blob(); files[f.documentId] = { filename: f.filename, mimeType: blob.type, base64: await toB64(blob) }; }
   }
-  // Read every frame, fill only the one that holds the form.
-  await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["extract.js", "filler.js"] });
-  const counts = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => (window.__cfExtract ? window.__cfExtract().fields.length : 0) });
-  const best = counts.sort((a, b) => (b.result || 0) - (a.result || 0))[0];
-  if (!best || !best.result) throw new Error("No application form found on this page. Open the form (press the site's Apply button) and try again.");
+  // 3. Fill the frame that holds the form. Submit and any robot check stay yours.
   const [res] = await chrome.scripting.executeScript({
     target: { tabId: tab.id, frameIds: [best.frameId] },
     args: [data, files],

@@ -18,7 +18,7 @@ export async function signupAction(_: ActionState, fd: FormData): Promise<Action
     await setSessionCookie(res.token, res.expiresAt);
     ok = true;
   });
-  if (ok) redirect("/profile?welcome=1");
+  if (ok) redirect("/welcome");
   return state;
 }
 

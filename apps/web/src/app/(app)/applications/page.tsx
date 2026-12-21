@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { applications, jobs } from "@careerflow/db";
-import { gmail } from "@careerflow/core";
+import { dashboard, gmail } from "@careerflow/core";
 import { ApplicationControls } from "@/components/application-controls";
 import { Badge, Card, EmptyState, PageHeader, fmtDate } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -25,9 +25,9 @@ const LABEL: Record<string, [string, "neutral" | "brand" | "good" | "attention" 
   withdrawn: ["Cancelled", "neutral"],
 };
 
-export default async function Applications({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function Applications({ searchParams }: { searchParams: Promise<{ status?: string; view?: string }> }) {
   const user = await requireUser();
-  const { status } = await searchParams;
+  const { status, view } = await searchParams;
   const rows = await db()
     .select({ a: applications, title: jobs.title, company: jobs.companyName })
     .from(applications)
@@ -49,7 +49,16 @@ export default async function Applications({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Applications" subtitle="Every application with its evidence and full execution history." />
+      <PageHeader
+        title="Applications"
+        subtitle="Every application, from ready to interview. Employers' emails move them along by themselves."
+        actions={
+          <div className="flex rounded-xl border border-line bg-white p-1 text-sm font-semibold">
+            <Link href="/applications" className={`rounded-lg px-3 py-1.5 ${view !== "list" ? "bg-night text-white" : "text-muted"}`}>Board</Link>
+            <Link href="/applications?view=list" className={`rounded-lg px-3 py-1.5 ${view === "list" ? "bg-night text-white" : "text-muted"}`}>List</Link>
+          </div>
+        }
+      />
       {emails.some((x) => x.e.actionNeeded && ["interview_invitation", "assessment", "offer"].includes(x.e.classification)) && (
         <div className="mb-6 rounded-xl border border-attention/30 bg-attention-50 p-4 text-sm">
           <strong>Waiting for your reply:</strong>
@@ -60,7 +69,33 @@ export default async function Applications({ searchParams }: { searchParams: Pro
           </ul>
         </div>
       )}
-      {filtered.length === 0 ? (
+      {view !== "list" && !status ? (
+        <div className="-mx-4 overflow-x-auto px-4 pb-2">
+          <div className="grid min-w-[900px] grid-cols-5 gap-3">
+            {dashboard.STAGES.map((s) => {
+              const items = rows.filter((r) => dashboard.stageOf(r.a.status) === s.key);
+              return (
+                <div key={s.key} className="rounded-2xl bg-slate-100/70 p-2.5">
+                  <div className="mb-2 flex items-center justify-between px-1.5 text-sm font-bold">
+                    <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{s.label}</span>
+                    <span className="text-muted">{items.length}</span>
+                  </div>
+                  <div className="space-y-2">
+                    {items.slice(0, 30).map(({ a, title, company }) => (
+                      <Link key={a.id} href={`/applications/${a.id}`} className="block rounded-xl border border-line bg-white p-3 transition hover:border-brand-500">
+                        <div className="text-sm font-semibold leading-snug">{title}</div>
+                        <div className="mt-1 text-xs text-muted">{company}</div>
+                        <div className="mt-2 text-[11px] text-muted">{fmtDate(a.updatedAt)}</div>
+                      </Link>
+                    ))}
+                    {items.length === 0 && <div className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-xs text-muted">None</div>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : filtered.length === 0 ? (
         <EmptyState title={status ? "No applications with this status" : "No applications yet"}>
           Applications appear here once the agent starts preparing them. A submission only counts as confirmed when an employer email proves it.
         </EmptyState>

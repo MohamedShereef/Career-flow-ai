@@ -7,7 +7,7 @@ const COOKIE = process.env.NODE_ENV === "production" ? "__Host-cf_session" : "cf
 /** Optimistic gate only — every page and action re-validates the session against the database. */
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
+  if (pathname === "/" || PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
   if (!req.cookies.get(COOKIE)) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";

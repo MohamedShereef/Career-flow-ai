@@ -213,6 +213,8 @@
       try { problem = await fillOne(f, a, files); } catch (e) { problem = String(e && e.message || e).slice(0, 80); }
       items.push({ label: a.label, value: a.file ? a.file.map((x) => x.filename).join(", ") : a.value, problem });
     }
+    for (const m of data.yours || []) items.push({ label: m.label, value: "", problem: "Yours: read it and tick it yourself if you agree." });
+    for (const m of data.missing || []) items.push({ label: m.label, value: "", problem: "CareerFlow doesn't know this answer yet. Answer it here; it's also waiting in CareerFlow → Questions, so next time it's filled for you." });
     const filled = items.filter((i) => !i.problem).length;
     const state = { title: `${data.jobTitle} · ${data.company}`, status: `Filled ${filled} of ${items.length} answers${read.captcha ? " · robot check on the page" : ""}.`, items };
     render(state);

@@ -45,7 +45,8 @@ POSTGRES_PASSWORD=$(openssl rand -hex 24)
 APP_ENCRYPTION_KEY=$(openssl rand -base64 32)
 APP_HASH_KEY=$(openssl rand -hex 32)
 SIGNUP_MODE=closed
-SIGNUP_ALLOWLIST=${OWNER_EMAIL:-}
+SIGNUP_ALLOWLIST=${SIGNUP_EMAILS:-${OWNER_EMAIL:-}}
+APPLY_MODE=browser
 ADMIN_EMAIL=${OWNER_EMAIL:-}
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-5-mini
@@ -61,6 +62,10 @@ fi
 if [ -n "${OWNER_EMAIL:-}" ] && ! grep -q "^SIGNUP_ALLOWLIST=.\+" .env; then
   sed -i "s|^SIGNUP_ALLOWLIST=.*|SIGNUP_ALLOWLIST=$OWNER_EMAIL|; s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=$OWNER_EMAIL|" .env
 fi
+# Browser-first applying: the server never opens employer sites; the extension fills forms in the user's Chrome.
+grep -q '^APPLY_MODE=' .env || echo "APPLY_MODE=browser" >> .env
+# Extra accounts (comma-separated) allowed to sign up, e.g. a family member.
+if [ -n "${SIGNUP_EMAILS:-}" ]; then sed -i "s|^SIGNUP_ALLOWLIST=.*|SIGNUP_ALLOWLIST=$SIGNUP_EMAILS|" .env; fi
 # OpenAI key can be supplied from GitHub secrets without ever being written to the repo.
 if [ -n "${OPENAI_API_KEY:-}" ]; then
   sed -i "s|^OPENAI_API_KEY=.*|OPENAI_API_KEY=$OPENAI_API_KEY|" .env
@@ -88,14 +93,16 @@ $DOCKER image prune -f >/dev/null
 if [ -w /usr/local/bin ]; then
 cat > /usr/local/bin/careerflow-update <<'SH'
 #!/bin/bash
-# Pull the latest main and redeploy only when it changed AND its CI passed.
+# Pull the latest commit of the chosen branch (BRANCH in /etc/careerflow.env, default main)
+# and redeploy only when it changed AND its CI passed.
 set -euo pipefail
 exec 9>/var/lock/careerflow-update.lock
 flock -n 9 || exit 0   # another update is already running
 set -a; . /etc/careerflow.env; set +a
+BRANCH="${BRANCH:-main}"
 cd /opt/careerflow
-git fetch --depth 1 origin main
-target=$(git rev-parse origin/main)
+git fetch --depth 1 origin "$BRANCH"
+target=$(git rev-parse FETCH_HEAD)
 if [ "$(git rev-parse HEAD)" = "$target" ] && [ -f deploy/.env ] && [ "${1:-}" != "--force" ]; then exit 0; fi
 if [ "${1:-}" != "--force" ]; then
   repo=$(git remote get-url origin | sed -E 's#(https://github.com/|git@github.com:)##; s#\.git$##')

@@ -13,3 +13,4 @@ dist
 # Built by scripts/build-extension.mts
 extension/dist/
 apps/web/public/careerflow-chrome.zip
+.env.local

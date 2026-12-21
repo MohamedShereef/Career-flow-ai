@@ -83,7 +83,14 @@ describe("autopilot switches", () => {
     await settings.setConsent(db, user.id, "automation", true);
     await autoapply.setAutopilot(db, user.id, { prepare: true });
     expect((await settings.getSettings(db, user.id)).autopilotEnabled).toBe(true);
-    await expect(autoapply.setAutopilot(db, user.id, { autoSubmit: true })).rejects.toMatchObject({ code: "locked" });
+    // Browser-first (the default): you always press Submit yourself.
+    await expect(autoapply.setAutopilot(db, user.id, { autoSubmit: true })).rejects.toMatchObject({ code: "browser_mode" });
+    process.env.APPLY_MODE = "server";
+    try {
+      await expect(autoapply.setAutopilot(db, user.id, { autoSubmit: true })).rejects.toMatchObject({ code: "locked" });
+    } finally {
+      delete process.env.APPLY_MODE;
+    }
     const st = await autoapply.autopilotStatus(db, user.id);
     expect(st).toMatchObject({ approvedSubmitted: 0, needed: 5, unlocked: false, prepareEnabled: true, autoSubmit: false });
   });

@@ -66,7 +66,7 @@ export default async function ImportReview({ params }: { params: Promise<{ id: s
       <PageHeader
         title="Review what we read from your CV"
         subtitle={<>From <strong>{x.filename}</strong>. Untick anything that's wrong. Nothing is saved until you press “Add to my profile”.</>}
-        actions={<Link href="/profile?tab=documents" className="btn-secondary">Back</Link>}
+        actions={<Link href="/cv" className="btn-secondary">Back</Link>}
       />
       {d.warnings.length > 0 && (
         <div className="mb-6 rounded-xl border border-attention/30 bg-attention-50 p-4 text-sm text-attention">

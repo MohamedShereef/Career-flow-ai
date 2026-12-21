@@ -458,6 +458,12 @@ export async function loadFile(db: Executor, documentId: string) {
 export { atsFromUrl, isJobBoardUrl, jobOnEmployerSite, onEmployerSite, probablyNotEmployerSite } from "../job-links";
 import { atsFromUrl, isJobBoardUrl, jobOnEmployerSite, onEmployerSite, probablyNotEmployerSite } from "../job-links";
 
+/** "browser" (default): forms are filled by the Chrome extension in the user's own browser, never by the server. */
+export function applyMode(): "browser" | "server" {
+  return process.env.APPLY_MODE === "server" ? "server" : "browser";
+}
+export const BROWSER_READY = "Ready. Open the employer's application page in Chrome and press “Fill this application” in the CareerFlow extension. You tick any consent or robot check and press Submit.";
+
 export const SUPPORTED_ATS = ["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "career_site"] as const;
 
 /** The link the agent should use: one the user pasted for this application wins over the discovered one. */
@@ -521,6 +527,11 @@ export async function startAutoApply(db: Db, userId: string, input: { jobId: str
 
   await db.update(approvals).set({ invalidatedAt: new Date(), invalidatedReason: "restarted" }).where(and(eq(approvals.applicationId, app!.id), isNull(approvals.consumedAt), isNull(approvals.invalidatedAt)));
   await event(db, userId, app!.id, "status_change", "start", input.origin === "autopilot" ? "Autopilot started this application." : "You asked CareerFlow to apply.");
+  if (applyMode() === "browser") {
+    // The server never opens employer sites: they block automated browsers at Submit.
+    const [ready] = await db.update(applications).set({ status: "needs_user_action", statusReason: BROWSER_READY, checkpoint: "finish_in_browser", updatedAt: new Date() }).where(eq(applications.id, app!.id)).returning();
+    return ready!;
+  }
   await queue.enqueue(db, { kind: "application.prepare", userId, payload: { applicationId: app!.id }, dedupeKey: `apply:prepare:${app!.id}`, maxAttempts: 2, timeoutSeconds: 900 });
   return app!;
 }
@@ -976,6 +987,7 @@ export async function autopilotCandidates(db: Db, userId: string, limit: number)
 export async function setAutopilot(db: Db, userId: string, input: { prepare?: boolean; autoSubmit?: boolean }) {
   const s = await getSettings(db, userId);
   if ((input.prepare || input.autoSubmit) && !s.automationConsentAt) throw new AppError("no_consent", "Allow “Fill and submit applications” in Settings → Consent first.");
+  if (input.autoSubmit && applyMode() === "browser") throw new AppError("browser_mode", "You press Submit yourself on every application: employer sites block automatic submitting.");
   if (input.autoSubmit) {
     const st = await autopilotStatus(db, userId);
     if (!st.unlocked) throw new AppError("locked", `Submitting without asking unlocks after ${st.needed} applications you approved were sent (${st.approvedSubmitted} so far).`);

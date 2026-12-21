@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ai, matching, tailor } from "@careerflow/core";
+import { ai, applications, dashboard, matching, tailor } from "@careerflow/core";
 import { tailorAction } from "@/actions/cv";
 import { reindexAction, runDiscoveryAction } from "@/actions/jobs";
 import { ActionForm, SubmitButton } from "@/components/forms";
@@ -20,12 +20,32 @@ const TABS = [
 
 const scoreTone = (s: number) => (s >= 75 ? "good" : s >= 50 ? "brand" : "neutral");
 
-export default async function Jobs({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+const SORTS = [
+  ["score", "Best fit first"],
+  ["newest", "Newest first"],
+  ["company", "Company A-Z"],
+] as const;
+
+export default async function Jobs({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; sort?: string; hideApplied?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const tab = (TABS.some(([k]) => k === sp.tab) ? sp.tab : "recommended") as (typeof TABS)[number][0];
   const [counts, aiReady, scoring] = await Promise.all([matching.matchCounts(db(), user.id), Promise.resolve(ai.aiConfigured()), matching.matchingInProgress(db(), user.id)]);
-  const rows = tab === "tailor" ? [] : await matching.listMatches(db(), user.id, tab);
+  const q = (sp.q ?? "").trim().toLowerCase().slice(0, 80);
+  const sort = (SORTS.some(([k]) => k === sp.sort) ? sp.sort : "score") as (typeof SORTS)[number][0];
+  const hideApplied = sp.hideApplied === "1";
+  const [allRows, apps] = await Promise.all([tab === "tailor" ? Promise.resolve([]) : matching.listMatches(db(), user.id, tab), applications.listForUser(db(), user.id)]);
+  const stageByJob = new Map(apps.map((r) => [r.a.jobId, dashboard.STAGES.find((st) => st.key === dashboard.stageOf(r.a.status))]));
+  const rows = allRows
+    .filter(({ j }) => !q || [j.title, j.companyName, j.location ?? ""].some((v) => v.toLowerCase().includes(q)))
+    .filter(({ j }) => !hideApplied || !stageByJob.has(j.id))
+    .sort((a, b) =>
+      sort === "newest"
+        ? new Date(b.j.firstSeenAt).getTime() - new Date(a.j.firstSeenAt).getTime()
+        : sort === "company"
+          ? a.j.companyName.localeCompare(b.j.companyName)
+          : b.e.score - a.e.score,
+    );
   const tailored = tab === "tailor" ? await tailor.listTailorings(db(), user.id) : [];
 
   return (
@@ -50,6 +70,23 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<{ t
           </Link>
         ))}
       </div>
+
+      {tab !== "tailor" && (
+        <form className="card mb-4 flex flex-wrap items-end gap-3 p-3" action="/jobs">
+          <input type="hidden" name="tab" value={tab} />
+          <label className="min-w-48 flex-1 text-sm">
+            <span className="mb-1 block text-xs font-semibold text-muted">Search</span>
+            <input name="q" defaultValue={sp.q ?? ""} placeholder="Title, company or city" className="input w-full" />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs font-semibold text-muted">Sort</span>
+            <select name="sort" defaultValue={sort} className="input">{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          </label>
+          <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="hideApplied" value="1" defaultChecked={hideApplied} className="accent-brand-600" /> Hide jobs I already applied to</label>
+          <button className="btn-secondary">Apply filters</button>
+          {(q || hideApplied || sort !== "score") && <Link href={`/jobs?tab=${tab}`} className="btn-ghost text-sm">Clear</Link>}
+        </form>
+      )}
 
       {tab === "tailor" ? (
         <div className="grid gap-6 lg:grid-cols-5">
@@ -89,13 +126,14 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<{ t
           </div>
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState title={tab === "recommended" ? "No recommended jobs yet" : "Nothing here"}>
-          {tab === "recommended" ? (
+        <EmptyState title={q || hideApplied ? "No jobs match these filters" : tab === "recommended" ? "No recommended jobs yet" : "Nothing here"}>
+          {q || hideApplied ? null : tab === "recommended" ? (
             <>Press “Find new jobs now”, or wait for the next automatic search. Make sure your target titles are set in <Link href="/profile?tab=preferences" className="text-brand-600 underline">Job preferences</Link>. You can add more employers' job boards in <Link href="/settings?tab=sources" className="text-brand-600 underline">Settings → Job sources</Link>.</>
           ) : null}
         </EmptyState>
       ) : (
         <div className="space-y-3">
+          <p className="text-xs text-muted">{rows.length} of {allRows.length} jobs</p>
           {rows.map(({ e, j }) => (
             <div key={j.id} className="card p-4 transition hover:border-slate-300">
             <Link href={`/jobs/${j.id}`} className="block">
@@ -104,7 +142,10 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<{ t
                   <div className="font-semibold">{j.title}</div>
                   <div className="text-sm text-muted">{j.companyName}{j.location ? ` · ${j.location}` : ""}</div>
                 </div>
-                <Badge tone={e.decision === "rejected" ? "neutral" : scoreTone(e.score)}>{e.method === "rule" ? "Rule" : `${e.score}%`}</Badge>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <Badge tone={e.decision === "rejected" ? "neutral" : scoreTone(e.score)}>{e.method === "rule" ? "Rule" : `${e.score}% fit`}</Badge>
+                  {stageByJob.get(j.id) && <span className="rounded-full px-2 py-0.5 text-xs font-medium text-white" style={{ background: stageByJob.get(j.id)!.color }}>{stageByJob.get(j.id)!.label}</span>}
+                </div>
               </div>
               <p className="mt-2 line-clamp-2 text-sm text-slate-700">{e.summary}</p>
               {e.rejectionReasons.length > 0 && <p className="mt-1 text-xs text-bad">{e.rejectionReasons.join(" · ")}</p>}
