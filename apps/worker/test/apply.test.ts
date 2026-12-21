@@ -12,6 +12,9 @@ import { ai, answers, autoapply, documents as documentsSvc, logins, profile, set
 import { renderCvPdf } from "../../../packages/core/src/cv-pdf";
 import { getStorage } from "../../../packages/core/src/storage";
 import { documents } from "@careerflow/db";
+
+// These tests cover the server-side engine, which v2 keeps behind APPLY_MODE=server.
+process.env.APPLY_MODE = "server";
 import { applyHandlers } from "../src/apply/handlers";
 import { PORTAL_HTML, PORTAL_USER } from "./portal-mock";
 import { TRICKY_HTML } from "./tricky-mock";
