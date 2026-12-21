@@ -16,9 +16,9 @@ await page.fill('input[name="name"]', "Mohamed Test");
 await page.fill('input[name="email"]', `cv-${Date.now()}@example.com`);
 await page.fill('input[name="password"]', "e2e password 123");
 await page.click('button[type="submit"]');
-await page.waitForURL(/\/profile/);
+await page.waitForURL(/\/welcome/);
 
-await page.goto(`${BASE}/profile?tab=documents`);
+await page.goto(`${BASE}/cv`);
 await page.setInputFiles('input[type="file"]', CV);
 await page.click('button:has-text("Upload")');
 // Upload reads the CV automatically and opens the review page.

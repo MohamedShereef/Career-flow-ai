@@ -43,6 +43,8 @@ jobs:
           export APP_ENCRYPTION_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
           export APP_HASH_KEY=ci STORAGE_DRIVER=local ALLOW_LOCAL_STORAGE=true LOCAL_STORAGE_DIR=/tmp/cf
           export OPENAI_API_KEY=mock OPENAI_BASE_URL=http://localhost:4010/v1 SEED_SOURCES=off
+          # e2e:apply drives the server-side engine, which v2 keeps behind APPLY_MODE=server.
+          export APPLY_MODE=server
           node test/e2e/mock-openai.mjs &
           npx tsx test/e2e/make-cv.mts /tmp/real-cv.pdf
           npm run db:migrate

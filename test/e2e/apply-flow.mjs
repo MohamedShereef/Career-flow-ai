@@ -25,10 +25,10 @@ await page.fill('input[name="name"]', "Mohamed Apply");
 await page.fill('input[name="email"]', `apply-${Date.now()}@example.com`);
 await page.fill('input[name="password"]', "e2e password 123");
 await page.click('button[type="submit"]');
-await page.waitForURL(/\/profile/);
+await page.waitForURL(/\/welcome/);
 
 // Profile from the CV (the mock AI reads it)
-await page.goto(`${BASE}/profile?tab=documents`);
+await page.goto(`${BASE}/cv`);
 await page.setInputFiles('input[type="file"]', process.env.CV_PATH ?? "/tmp/real-cv.pdf");
 await page.click('button:has-text("Upload")');
 await page.waitForURL(/\/profile\/import\//, { timeout: 120_000 });
@@ -60,7 +60,7 @@ console.log("✓ auto-apply started");
 await waitOnPage(appUrl, "question for you");
 await shot("30-apply-question");
 console.log("✓ work-authorisation question sent to the inbox (not guessed)");
-await page.goto(`${BASE}/profile?tab=questions`);
+await page.goto(`${BASE}/questions`);
 await page.locator(".card", { hasText: "legally authorized" }).locator('select[name="answer"]').selectOption("Yes");
 await page.locator(".card", { hasText: "legally authorized" }).getByRole("button", { name: "Save & continue" }).click();
 await page.locator(".card", { hasText: "legally authorized" }).waitFor({ state: "detached", timeout: 30_000 });

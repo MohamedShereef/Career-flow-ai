@@ -15,7 +15,7 @@ await page.fill('input[name="name"]', "Mohamed Test");
 await page.fill('input[name="email"]', `disc-${Date.now()}@example.com`);
 await page.fill('input[name="password"]', "e2e password 123");
 await page.click('button[type="submit"]');
-await page.waitForURL(/\/profile/);
+await page.waitForURL(/\/welcome/);
 
 await page.goto(`${BASE}/profile?tab=preferences`);
 await page.fill('textarea[name="preferredTitles"]', "Senior Procurement Engineer");

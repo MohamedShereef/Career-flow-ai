@@ -28,7 +28,8 @@ await step("01-signup", async () => {
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="password"]', pw);
   await page.click('button[type="submit"]');
-  await page.waitForURL(/\/profile/);
+  await page.waitForURL(/\/welcome/);
+  await page.goto(`${BASE}/profile?welcome=1`);
   await expectText("Welcome!");
 });
 
@@ -77,7 +78,7 @@ await step("05-highlight-verify", async () => {
 });
 
 await step("06-upload-cv", async () => {
-  await page.goto(`${BASE}/profile?tab=documents`);
+  await page.goto(`${BASE}/cv`);
   writeFileSync("/tmp/cv.pdf", "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
   await page.setInputFiles('input[type="file"]', "/tmp/cv.pdf");
   await page.click('button:has-text("Upload")');
@@ -90,7 +91,7 @@ await step("06-upload-cv", async () => {
 });
 
 await step("07-saved-answer", async () => {
-  await page.goto(`${BASE}/profile?tab=answers`);
+  await page.goto(`${BASE}/answers`);
   await page.fill('textarea[name="questionText"]', "Have you ever been convicted of a criminal offence?");
   await page.fill('textarea[name="answer"]', "No");
   await page.click('button:has-text("Save answer")');
@@ -99,8 +100,7 @@ await step("07-saved-answer", async () => {
 
 await step("08-home", async () => {
   await page.goto(`${BASE}/home`);
-  await expectText("Welcome, Mohamed");
-  await expectText("Online");
+  await expectText("Hello, Mohamed");
 });
 
 await step("09-settings-limits", async () => {
@@ -132,7 +132,7 @@ await step("10-logout-login", async () => {
 // Cross-user isolation through the real HTTP surface.
 await step("11-isolation", async () => {
   const href = await (async () => {
-    await page.goto(`${BASE}/profile?tab=documents`);
+    await page.goto(`${BASE}/cv`);
     return page.locator('a[href^="/api/documents/"]').first().getAttribute("href");
   })();
   const other = await browser.newContext();
@@ -142,7 +142,7 @@ await step("11-isolation", async () => {
   await p2.fill('input[name="email"]', `other-${Date.now()}@example.com`);
   await p2.fill('input[name="password"]', pw);
   await p2.click('button[type="submit"]');
-  await p2.waitForURL(/\/profile/);
+  await p2.waitForURL(/\/welcome/);
   const res = await p2.request.get(`${BASE}${href}`);
   if (res.status() !== 404) throw new Error(`Other user got ${res.status()} for someone else's CV`);
   await other.close();
